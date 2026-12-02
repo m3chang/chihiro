@@ -2,50 +2,86 @@
 package apify
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"time"
 )
 
-const baseURL = "https://api.apify.com/v2"
+var baseURL = "https://api.apify.com/v2" // 測試時替換成 httptest 位址
 
-// get 以 token 呼叫 GET baseURL+path，並把回應的 data 欄位解析到 out。
-func get(ctx context.Context, token, path string, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+// call 以 token 呼叫 Apify API。in 不為 nil 時以 JSON 送出；
+// 回應若包在 {"data": …} 內（envelope=true）則解析 data，否則解析整個 body 到 out。
+func call(ctx context.Context, token, method, path string, in any, out any, envelope bool, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+path, nil)
+	var reqBody io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		reqBody = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, baseURL+path, reqBody)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
+	start := time.Now()
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
+		log.Printf("apify %s %s 連線失敗（%s）：%v", method, path, time.Since(start).Round(time.Millisecond), err)
 		return fmt.Errorf("無法連線到 Apify：%w", err)
 	}
 	defer res.Body.Close()
-
-	var body struct {
-		Data  json.RawMessage `json:"data"`
-		Error struct {
-			Message string `json:"message"`
-		} `json:"error"`
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		return fmt.Errorf("讀取 Apify 回應失敗：%w", err)
 	}
-	_ = json.NewDecoder(res.Body).Decode(&body)
+	log.Printf("apify %s %s → %d（%s，%d bytes）", method, path, res.StatusCode, time.Since(start).Round(time.Millisecond), len(raw))
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		log.Printf("apify 錯誤回應：%.500s", raw)
+	}
 
-	if res.StatusCode != http.StatusOK {
-		if body.Error.Message != "" {
-			return fmt.Errorf("%s", body.Error.Message)
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		var e struct {
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if json.Unmarshal(raw, &e) == nil && e.Error.Message != "" {
+			return fmt.Errorf("%s", e.Error.Message)
 		}
 		return fmt.Errorf("HTTP %d", res.StatusCode)
 	}
-	if err := json.Unmarshal(body.Data, out); err != nil {
+	if envelope {
+		var body struct {
+			Data json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &body); err != nil {
+			return fmt.Errorf("無法解析 Apify 回應：%w", err)
+		}
+		raw = body.Data
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
 		return fmt.Errorf("無法解析 Apify 回應：%w", err)
 	}
 	return nil
+}
+
+// get 呼叫回應包在 data 內的 GET API。
+func get(ctx context.Context, token, path string, out any) error {
+	return call(ctx, token, http.MethodGet, path, nil, out, true, 10*time.Second)
 }
 
 // TestToken 呼叫 GET /v2/users/me 驗證 token，成功時回傳 Apify 使用者名稱。

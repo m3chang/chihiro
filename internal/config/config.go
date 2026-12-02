@@ -7,10 +7,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 type Config struct {
-	ApifyToken string `json:"apifyToken,omitempty"`
+	ApifyToken string   `json:"apifyToken,omitempty"`
+	Keywords   []string `json:"keywords,omitempty"` // 海巡關鍵字
 }
 
 // Path 回傳設定檔位置，例如 Linux 上為 ~/.config/chihiro/config.json。
@@ -20,6 +22,22 @@ func Path() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "chihiro", "config.json"), nil
+}
+
+// DBPath 回傳海巡結果資料庫位置：
+//   - Windows：%LocalAppData%\chihiro\posts.db（不放 Roaming，避免漫遊設定檔同步會持續變大的資料庫）
+//   - 其他系統：與設定檔同目錄，例如 ~/.config/chihiro/posts.db
+func DBPath() (string, error) {
+	if runtime.GOOS == "windows" {
+		if d := os.Getenv("LocalAppData"); d != "" {
+			return filepath.Join(d, "chihiro", "posts.db"), nil
+		}
+	}
+	p, err := Path()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(p), "posts.db"), nil
 }
 
 // Load 讀取設定；檔案不存在時回傳空設定。

@@ -1,1 +1,4 @@
 /chihiro
+/debug.log
+*.exe
+/.claude/

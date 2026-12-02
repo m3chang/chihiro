@@ -11,11 +11,11 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if c, err := Load(); err != nil || c.ApifyToken != "" {
 		t.Fatalf("Load() on missing file = %+v, %v; want empty, nil", c, err)
 	}
-	if err := Save(Config{ApifyToken: "apify_api_x"}); err != nil {
+	if err := Save(Config{ApifyToken: "apify_api_x", Keywords: []string{"a", "b"}}); err != nil {
 		t.Fatal(err)
 	}
 	c, err := Load()
-	if err != nil || c.ApifyToken != "apify_api_x" {
+	if err != nil || c.ApifyToken != "apify_api_x" || len(c.Keywords) != 2 || c.Keywords[1] != "b" {
 		t.Fatalf("Load() = %+v, %v", c, err)
 	}
 	p, _ := Path()
