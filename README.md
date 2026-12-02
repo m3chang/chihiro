@@ -9,10 +9,10 @@
 
 ## 開發環境
 
-- Go 1.24 以上
+- Go 1.26 以上
 - [Fyne](https://fyne.io/) v2 GUI 框架（cgo，需要 C 編譯器與 OpenGL／X11 開發套件）
   - Arch / Manjaro：`sudo pacman -S gcc libxcursor libxrandr libxinerama libxi mesa`
-  - Debian / Ubuntu：`sudo apt install gcc libgl1-mesa-dev xorg-dev`
+  - Debian / Ubuntu：`sudo apt install gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols`
   - Windows：安裝 [MSYS2](https://www.msys2.org/) 的 `mingw-w64-x86_64-gcc`，並把 `C:\msys64\mingw64\bin` 加入 `PATH`，再執行 `go build -o chihiro.exe .`
 - 中文顯示使用系統字型，需安裝 CJK 字型，例如 Noto Sans CJK
 
