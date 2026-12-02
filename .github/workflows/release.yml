@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            script: ./build_linux.sh
+            bin: chihiro
+            asset: chihiro-linux-amd64.tar.gz
+          - os: windows-latest
+            script: ./build_windows.sh
+            bin: chihiro.exe
+            asset: chihiro-windows-amd64.zip
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Fyne needs cgo plus OpenGL / X11 headers on Linux.
+      - name: Install Linux build deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
+
+      # Windows runner ships MinGW-w64 gcc on PATH; build natively with it.
+      - name: Build
+        env:
+          CC: gcc
+        run: ${{ matrix.script }}
+
+      - name: Package
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "${{ matrix.asset }}" "${{ matrix.bin }}" LICENSE README.md
+          else
+            tar czf "${{ matrix.asset }}" "${{ matrix.bin }}" LICENSE README.md
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - name: Create Release and upload assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            chihiro-linux-amd64.tar.gz
+            chihiro-windows-amd64.zip
+          generate_release_notes: true

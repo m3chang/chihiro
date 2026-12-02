@@ -30,6 +30,15 @@ go build -o chihiro .
 - `./build_linux.sh`：產生 Linux amd64 的 `chihiro`
 - `./build_windows.sh`：在 Linux 上交叉編譯 Windows amd64 的 `chihiro.exe`，需要 mingw-w64（Arch / Manjaro：`sudo pacman -S mingw-w64-gcc`；Debian / Ubuntu：`sudo apt install gcc-mingw-w64-x86-64`）。執行時不會開啟主控台視窗。
 
+## 發佈 Release
+
+推送 `v*` tag 會觸發 GitHub Actions（`.github/workflows/release.yml`），在 Linux 與 Windows runner 各自編譯，建立 Release 並附上 `chihiro-linux-amd64.tar.gz`、`chihiro-windows-amd64.zip`：
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
 ## 申請 Apify API token
 
 1. 到 [apify.com](https://apify.com/) 註冊帳號（可用 Email、Google 或 GitHub 登入）。免費方案每月有少量額度，可在 [Billing](https://console.apify.com/billing) 查看與升級。
